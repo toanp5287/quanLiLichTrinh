@@ -1,0 +1,71 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Get a free hosted Postgres database in seconds: `npx create-db`
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+  MISSED
+}
+
+enum Priority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+model User {
+  id         String     @id @default(uuid())
+  email      String     @unique
+  password   String
+  fullName   String
+  categories Category[]
+  schedules  Schedule[]
+  createdAt  DateTime   @default(now())
+  refreshToken String? @unique
+}
+
+model Category {
+  id        String     @id @default(uuid())
+  name      String
+  color     String     @default("#3B82F6")
+  icon      String?
+  userId    String
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  schedules Schedule[]
+  createdAt DateTime   @default(now())
+}
+
+model Schedule {
+  id          String     @id @default(uuid())
+  title       String
+  description String?
+  date        DateTime
+  startTime   String
+  endTime     String
+  durationMin Int
+  status      TaskStatus @default(TODO)
+  priority    Priority   @default(MEDIUM)
+  isRecurring Boolean    @default(false)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  categoryId String?
+  category   Category? @relation(fields: [categoryId], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId, date])
+}
