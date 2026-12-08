@@ -53,3 +53,12 @@ export const revokeRefreshToken = async (hashedToken: string) => {
         },
     });
 };
+
+export const editUserModel = async (id: string, fullName: string, email: string) => {
+    return prisma.user.update({
+        where: { id: id }, data: {
+            fullName: fullName,
+            email: email
+        }
+    })
+}

@@ -1,11 +1,12 @@
 import type { Request, Response } from "express"
-import { getAllModel, singUpModel, find, updateRefreshToken, findUserByRefreshToken, revokeRefreshToken } from "../models/User.model.js"
+import { getAllModel, singUpModel, find, updateRefreshToken, findUserByRefreshToken, revokeRefreshToken, editUserModel } from "../models/User.model.js"
 import bcrypt from "bcrypt";
 import Jwt from "jsonwebtoken";
 import { config } from "dotenv";
 import NodeCache from "node-cache";
 import { hashToken } from "../utils/hashToken.js";
 import { deleteCacheByPrefix } from "../utils/cache.js";
+import { prisma } from '../config/prisma.js'
 const cache = new NodeCache({ stdTTL: 300 })
 
 config();
@@ -188,32 +189,21 @@ export const logout = async (req: Request, res: Response) => {
 
 
 export const getMe = async (req: Request, res: Response) => {
+    const user = await prisma.user.findUnique({
+        where: { id: req.user!.id },
+        select: { id: true, fullName: true, email: true },
+    });
+    return res.status(200).json({ success: true, data: user });
+};
+export const editUser = async (req: Request, res: Response) => {
     try {
-        if (!req.user) {
-            return res.status(401).json({
-                success: false,
-                message: "Chưa xác thực người dùng",
-            });
-        }
-        const cacheKey = `getMe${req.user?.id}`
+        const userId = req.user?.id as string
+        const { fullName, email } = req.body
 
-
-        const cacheData = cache.get(cacheKey)
-        if (cacheData) {
-            return res.status(200).json({
-                success: true,
-                message: "Lấy thông tin người dùng thành công",
-                data: req.user,
-            });
-        }
-
-        // 2. Không có trong cache mới query DB
-        // 3. Lưu vào cache cho các lần gọi sau
-        // cache.set(cacheKey, categories);
+        const data = await editUserModel(userId, fullName, email)
         return res.status(200).json({
             success: true,
-            message: "Lấy thông tin người dùng thành công",
-            data: req.user,
+            data: data,
         });
     } catch (error) {
         console.log(error)
@@ -222,4 +212,4 @@ export const getMe = async (req: Request, res: Response) => {
             message: 'Lỗi server',
         });
     }
-}   
+}
