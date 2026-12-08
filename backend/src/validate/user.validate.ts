@@ -13,3 +13,8 @@ export const loginSchema = z.object({
     message: "Mật khẩu không khớp",
     path: ["confirmPassword"]
 })
+export const categorySchema = z.object({
+    name: z.string().trim().min(1, "Tên không được để trống"),
+    color: z.string().trim().regex(/^#[0-9A-Fa-f]{6}$/, "Mã màu không hợp lệ"),
+    icon: z.string().trim().min(1, "Icon không được để trống"),
+});
