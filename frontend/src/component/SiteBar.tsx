@@ -3,6 +3,8 @@ import { NavLink, useNavigate } from "react-router-dom";
 import axiosClient from "../api/axiosClient";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import ThemeToggle from "./ThemeToggle";
+import { useTheme } from "../context/ThemeContext";
 
 interface UserInfo {
   id: string;
@@ -13,6 +15,7 @@ interface UserInfo {
 function SiteBar() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const { theme, toggleTheme } = useTheme();
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const isLoggedIn = Boolean(localStorage.getItem("accessToken"));
 
@@ -122,6 +125,20 @@ function SiteBar() {
 
       {/* Cài đặt & Tài khoản */}
       <div className="sidebar-bottom">
+        <div
+          className="nav-item theme-nav-item"
+          data-tooltip={theme === "dark" ? "Giao diện sáng" : "Giao diện tối"}
+          onClick={(e) => {
+            if ((e.target as HTMLElement).closest("button")) return;
+            toggleTheme();
+          }}
+        >
+          <ThemeToggle />
+          <span className="nav-label">
+            {theme === "dark" ? "Giao diện tối" : "Giao diện sáng"}
+          </span>
+        </div>
+
         <NavLink
           to="/settings"
           className={({ isActive }) => `nav-item ${isActive ? "active" : ""}`}
