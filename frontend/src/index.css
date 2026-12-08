@@ -1604,6 +1604,55 @@ a {
   font-variant-numeric: tabular-nums;
 }
 
+.chart-box {
+  width: 100%;
+  min-width: 0;
+}
+
+.chart-box-pie {
+  margin-bottom: 12px;
+}
+
+.pie-panel-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.breakdown-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.breakdown-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  flex-shrink: 0;
+}
+
+.chart-empty {
+  min-height: 220px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-muted);
+}
+
+.recharts-tooltip-label {
+  color: var(--text-primary) !important;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+
+.recharts-tooltip-item {
+  color: var(--text-secondary) !important;
+}
+
 /* ===== PAGE 5: Settings ===== */
 .settings-grid {
   display: grid;

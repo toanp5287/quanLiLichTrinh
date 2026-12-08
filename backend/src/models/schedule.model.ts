@@ -84,3 +84,20 @@ export const deleteScheduleModel = async (id: string, userId: string) => {
         where: { id, userId },
     });
 }
+
+export const getSchedulesInRange = async (userId: string, start: Date, end: Date) => {
+    return prisma.schedule.findMany({
+        where: {
+            userId,
+            date: {
+                gte: start,
+                lte: end,
+            },
+        },
+        include: { category: true },
+        orderBy: [
+            { date: "asc" },
+            { startTime: "asc" },
+        ],
+    });
+}

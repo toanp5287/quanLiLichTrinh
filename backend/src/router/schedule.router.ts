@@ -4,6 +4,7 @@ import {
     deleteScheduleController,
     getAllController,
     getDetailDate,
+    getScheduleStatsController,
     updateScheduleController,
 } from "../controllers/schedule.controller.js";
 import { validate } from "../middlewares/validate.middleware.js";
@@ -13,6 +14,7 @@ import { createScheduleSchema, updateScheduleSchema } from "../validate/user.val
 
 const scheduleRouter = express.Router();
 scheduleRouter.get("/", cacheMiddleware(600), getAllController);
+scheduleRouter.get("/stats", veryToken, cacheMiddleware(300), getScheduleStatsController);
 scheduleRouter.get("/:date/", veryToken, cacheMiddleware(600), getDetailDate);
 scheduleRouter.post(
     "/",

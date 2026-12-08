@@ -4,6 +4,7 @@ import {
     findScheduleByIdAndUser,
     getAllModel,
     getDetail,
+    getSchedulesInRange,
     updateScheduleModel,
 } from "../models/schedule.model.js";
 import type { Request, Response } from "express";
@@ -213,6 +214,54 @@ export const deleteScheduleController = async (req: Request, res: Response) => {
         return res.status(200).json({
             success: true,
             message: "Xóa lịch trình thành công",
+        });
+    } catch (error) {
+        console.error(error);
+        return res.status(500).json({
+            success: false,
+            message: "Lỗi server",
+        });
+    }
+};
+
+export const getScheduleStatsController = async (req: Request, res: Response) => {
+    try {
+        const userId = req.user?.id;
+        if (!userId) {
+            return res.status(401).json({
+                success: false,
+                message: "Chưa xác thực người dùng",
+            });
+        }
+
+        const range = req.query.range === "month" ? "month" : "week";
+        const now = new Date();
+        const start = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 0, 0, 0, 0));
+        const end = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59, 999));
+
+        if (range === "week") {
+            const day = start.getUTCDay();
+            const diffToMonday = day === 0 ? -6 : 1 - day;
+            start.setUTCDate(start.getUTCDate() + diffToMonday);
+            end.setTime(start.getTime());
+            end.setUTCDate(start.getUTCDate() + 6);
+            end.setUTCHours(23, 59, 59, 999);
+        } else {
+            start.setUTCDate(1);
+            end.setUTCMonth(start.getUTCMonth() + 1, 0);
+            end.setUTCHours(23, 59, 59, 999);
+        }
+
+        const items = await getSchedulesInRange(userId, start, end);
+
+        return res.status(200).json({
+            success: true,
+            data: {
+                range,
+                startDate: start.toISOString().slice(0, 10),
+                endDate: end.toISOString().slice(0, 10),
+                items,
+            },
         });
     } catch (error) {
         console.error(error);
