@@ -1,11 +1,12 @@
+import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
-import 'dotenv/config';
 
 import { prisma } from './config/prisma.js';
 import router from './router/index.js';
 import cookieParser from 'cookie-parser';
-
+import { startTelegramPolling } from './models/telegram.model.js';
+import { runReminderCheck } from './models/reminder.model.js';
 
 const app = express();
 
@@ -29,4 +30,14 @@ app.listen(port, async () => {
     }
 
     console.log(`Server đang chạy tại http://localhost:${port}`);
+    if (process.env.TELEGRAM_MODE === "polling" && process.env.TELEGRAM_BOT_TOKEN) {
+        startTelegramPolling();
+    }
+
+    if (process.env.ENABLE_LOCAL_CRON === "true") {
+        setInterval(() => {
+            runReminderCheck().catch((err) => console.error("[Local Cron]", err));
+        }, 60 * 1000);
+        console.log("Đã bật bộ quét nhắc lịch Local (mỗi 60 giây)");
+    }
 });
