@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+
 interface BtnWeekProps {
     onPrev: () => void;
     onToday: () => void;
@@ -13,14 +15,16 @@ export default function BtnWeek({
     onHoverPrev,
     onHoverNext,
 }: BtnWeekProps) {
+    const { t } = useTranslation();
+
     return (
         <div className="topbar-actions">
             <div className="date-switcher">
                 <button
                     type="button"
                     className="icon-btn"
-                    data-tooltip="Tuần trước"
-                    aria-label="Tuần trước"
+                    data-tooltip={t("week.prevWeek")}
+                    aria-label={t("week.prevWeek")}
                     onClick={onPrev}
                     onMouseEnter={onHoverPrev}
                 >
@@ -30,14 +34,14 @@ export default function BtnWeek({
                 </button>
 
                 <button type="button" className="btn-outline" onClick={onToday}>
-                    Tuần này
+                    {t("common.thisWeek")}
                 </button>
 
                 <button
                     type="button"
                     className="icon-btn"
-                    data-tooltip="Tuần sau"
-                    aria-label="Tuần sau"
+                    data-tooltip={t("week.nextWeek")}
+                    aria-label={t("week.nextWeek")}
                     onClick={onNext}
                     onMouseEnter={onHoverNext}
                 >

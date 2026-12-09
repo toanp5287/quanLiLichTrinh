@@ -1,5 +1,6 @@
-import { useQuery, useQueryClient, useMutation } from "@tanstack/react-query";
-import axiosClient from "../api/axiosClient";
+import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import {
     Briefcase,
     BookOpen,
@@ -14,7 +15,7 @@ import {
     X,
     type LucideIcon,
 } from "lucide-react";
-import { useState } from "react";
+import axiosClient from "../api/axiosClient";
 
 interface Category {
     id: string;
@@ -37,6 +38,7 @@ const ICON_MAP: Record<string, LucideIcon> = {
 };
 
 function ListCategory() {
+    const { t } = useTranslation();
     const queryClient = useQueryClient();
     const [errorMsg, setErrorMsg] = useState("");
 
@@ -55,19 +57,18 @@ function ListCategory() {
             queryClient.invalidateQueries({ queryKey: ["categories"] });
         },
         onError: (err: any) => {
-            setErrorMsg(err?.response?.data?.message || "Xóa danh mục thất bại");
+            setErrorMsg(err?.response?.data?.message || t("categories.deleteError"));
         },
     });
 
     const handleDelete = (id: string, _name: string) => {
-        // if (!window.confirm(`Bạn có chắc muốn xóa danh mục "${name}"?`)) return;
         setErrorMsg("");
         deleteCategoryMutation.mutate(id);
     };
 
-    if (isLoading) return <p>Đang tải danh mục...</p>;
-    if (isError) return <p>Không thể tải danh sách danh mục.</p>;
-    if (categories.length === 0) return <p>Chưa có danh mục nào.</p>;
+    if (isLoading) return <p>{t("categories.loading")}</p>;
+    if (isError) return <p>{t("categories.loadError")}</p>;
+    if (categories.length === 0) return <p>{t("categories.empty")}</p>;
 
     return (
         <>
@@ -96,14 +97,14 @@ function ListCategory() {
                                         <IconComponent size={16} color={element.color} />
                                         {element.name}
                                     </h3>
-                                    <p>12 nhiệm vụ • 9 đã xong</p>
+                                    <p>{t("categories.summarySample", { total: 12, done: 9 })}</p>
                                 </div>
 
                                 <button
                                     type="button"
                                     className="icon-btn danger"
-                                    data-tooltip="Xóa"
-                                    aria-label={`Xóa danh mục ${element.name}`}
+                                    data-tooltip={t("common.delete")}
+                                    aria-label={t("categories.deleteAria", { name: element.name })}
                                     disabled={deleteCategoryMutation.isPending}
                                     onClick={() => handleDelete(element.id, element.name)}
                                 >

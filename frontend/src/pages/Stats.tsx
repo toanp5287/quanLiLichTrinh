@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { eachDayOfInterval, format, parseISO } from "date-fns";
+import { useTranslation } from "react-i18next";
 import {
   Area,
   AreaChart,
@@ -48,8 +49,6 @@ interface CategoryStat {
   count: number;
 }
 
-const WEEKDAY_SHORT = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"];
-
 const TOOLTIP_STYLE = {
   backgroundColor: "var(--bg-surface)",
   border: "1px solid var(--border-default)",
@@ -60,6 +59,7 @@ const TOOLTIP_STYLE = {
 };
 
 function Stats() {
+  const { t, i18n } = useTranslation();
   const [range, setRange] = useState<StatsRange>("week");
 
   const { data, isLoading, isError } = useQuery<StatsApiResponse>({
@@ -75,6 +75,28 @@ function Stats() {
   });
 
   const items = data?.items ?? [];
+
+  const weekdayShortFormatter = useMemo(
+    () => new Intl.DateTimeFormat(i18n.language, { weekday: "short" }),
+    [i18n.language]
+  );
+  const fullDateFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(i18n.language, {
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+      }),
+    [i18n.language]
+  );
+  const shortDateFormatter = useMemo(
+    () =>
+      new Intl.DateTimeFormat(i18n.language, {
+        day: "2-digit",
+        month: "2-digit",
+      }),
+    [i18n.language]
+  );
 
   const dailyData = useMemo<DailyPoint[]>(() => {
     if (!data?.startDate || !data?.endDate) return [];
@@ -93,22 +115,22 @@ function Stats() {
     return intervalDays.map((day) => {
       const dateKey = format(day, "yyyy-MM-dd");
       const dayItems = byDate[dateKey] ?? [];
-      const done = dayItems.filter((t) => t.status === "DONE").length;
+      const done = dayItems.filter((item) => item.status === "DONE").length;
       const total = dayItems.length;
       const pending = total - done;
-      const totalMin = dayItems.reduce((sum, t) => sum + (t.durationMin || 0), 0);
+      const totalMin = dayItems.reduce((sum, item) => sum + (item.durationMin || 0), 0);
 
       return {
         dateKey,
-        label: range === "week" ? WEEKDAY_SHORT[day.getDay()] : format(day, "dd"),
-        fullDate: format(day, "dd/MM/yyyy"),
+        label: range === "week" ? weekdayShortFormatter.format(day) : format(day, "dd"),
+        fullDate: fullDateFormatter.format(day),
         done,
         pending,
         total,
         hours: Number((totalMin / 60).toFixed(1)),
       };
     });
-  }, [data?.startDate, data?.endDate, items, range]);
+  }, [data?.startDate, data?.endDate, items, range, weekdayShortFormatter, fullDateFormatter]);
 
   const categoryStats = useMemo<CategoryStat[]>(() => {
     const map = new Map<
@@ -118,7 +140,7 @@ function Stats() {
 
     for (const item of items) {
       const id = item.category?.id ?? "uncategorized";
-      const name = item.category?.name ?? "Chưa phân loại";
+      const name = item.category?.name ?? t("stats.uncategorized");
       const color = item.category?.color ?? "#3b82f6";
       const prev = map.get(id);
       if (prev) {
@@ -144,7 +166,7 @@ function Stats() {
         hours: Number((entry.minutes / 60).toFixed(1)),
         percent: totalMinutes > 0 ? Math.round((entry.minutes / totalMinutes) * 100) : 0,
       }));
-  }, [items]);
+  }, [items, t]);
 
   const kpi = useMemo(() => {
     const total = items.length;
@@ -172,16 +194,20 @@ function Stats() {
   }, [items, dailyData, range]);
 
   const rangeSubtitle = data
-    ? `${range === "week" ? "Tuần này" : "Tháng này"} • ${format(parseISO(data.startDate), "dd/MM")} – ${format(parseISO(data.endDate), "dd/MM/yyyy")}`
+    ? t("stats.rangeSubtitle", {
+        rangeLabel: range === "week" ? t("common.thisWeek") : t("common.thisMonth"),
+        start: shortDateFormatter.format(parseISO(data.startDate)),
+        end: fullDateFormatter.format(parseISO(data.endDate)),
+      })
     : range === "week"
-      ? "Tổng quan 7 ngày trong tuần"
-      : "Tổng quan tháng hiện tại";
+      ? t("stats.weekOverview")
+      : t("stats.monthOverview");
 
   return (
     <div className="page-view page-stats">
       <header className="topbar">
         <div className="page-title">
-          <h1>Thống kê hiệu suất</h1>
+          <h1>{t("stats.title")}</h1>
           <p>{rangeSubtitle}</p>
         </div>
 
@@ -191,78 +217,80 @@ function Stats() {
             className={`pill${range === "week" ? " active" : ""}`}
             onClick={() => setRange("week")}
           >
-            Tuần này
+            {t("common.thisWeek")}
           </button>
           <button
             type="button"
             className={`pill${range === "month" ? " active" : ""}`}
             onClick={() => setRange("month")}
           >
-            Tháng này
+            {t("common.thisMonth")}
           </button>
         </div>
       </header>
 
       {isError && (
         <div className="week-error-state" role="alert">
-          Không thể tải dữ liệu thống kê. Vui lòng thử lại sau.
+          {t("stats.loadError")}
         </div>
       )}
 
-      {/* KPI Cards */}
       <div className="kpi-grid">
         <div className="kpi-card">
-          <span>Việc hoàn thành</span>
+          <span>{t("stats.kpiCompleted")}</span>
           <strong>
             {kpi.done} / {kpi.total}
           </strong>
           <small className={kpi.pending === 0 && kpi.total > 0 ? "up" : undefined}>
             {kpi.total === 0
-              ? "Chưa có công việc"
+              ? t("stats.kpiNoTasks")
               : kpi.pending === 0
-                ? "Đã hoàn thành tất cả"
-                : `Còn lại ${kpi.pending} việc`}
+                ? t("stats.kpiAllDone")
+                : t("stats.kpiRemaining", { count: kpi.pending })}
           </small>
         </div>
 
         <div className="kpi-card">
-          <span>Tỉ lệ hoàn thành</span>
+          <span>{t("stats.kpiRate")}</span>
           <strong>{kpi.rate}%</strong>
           <small className={kpi.rate >= 70 ? "up" : undefined}>
-            {kpi.missed > 0 ? `${kpi.missed} việc bỏ lỡ` : "Không có việc bỏ lỡ"}
+            {kpi.missed > 0
+              ? t("stats.kpiMissed", { count: kpi.missed })
+              : t("stats.kpiNoMissed")}
           </small>
         </div>
 
         <div className="kpi-card">
-          <span>Tổng giờ tập trung</span>
-          <strong>{kpi.totalHours}h</strong>
-          <small>Trung bình {kpi.avgHours}h / ngày</small>
+          <span>{t("stats.kpiFocusHours")}</span>
+          <strong>
+            {kpi.totalHours}
+            {t("common.hourUnit")}
+          </strong>
+          <small>{t("stats.kpiAvgPerDay", { hours: kpi.avgHours })}</small>
         </div>
 
         <div className="kpi-card">
-          <span>Số ngày có lịch</span>
+          <span>{t("stats.kpiActiveDays")}</span>
           <strong>
             {kpi.activeDays} / {kpi.daysCount}
           </strong>
           <small className={kpi.activeDays > 0 ? "up" : undefined}>
             {categoryStats.length > 0
-              ? `Nhiều nhất: ${categoryStats[0].name}`
-              : "Chưa có danh mục"}
+              ? t("stats.kpiTopCategory", { name: categoryStats[0].name })
+              : t("stats.kpiNoCategory")}
           </small>
         </div>
       </div>
 
-      {/* Main Charts Grid */}
       <div className="stats-grid">
-        {/* Biểu đồ cột: Công việc theo ngày */}
         <section className="panel">
           <div className="panel-header">
-            <h2>Công việc theo ngày</h2>
-            <span className="badge">{kpi.total} công việc</span>
+            <h2>{t("stats.chartDailyTasks")}</h2>
+            <span className="badge">{t("stats.chartTaskBadge", { count: kpi.total })}</span>
           </div>
 
           {isLoading ? (
-            <div className="chart-empty">Đang tải biểu đồ...</div>
+            <div className="chart-empty">{t("stats.chartLoading")}</div>
           ) : (
             <div className="chart-box">
               <ResponsiveContainer width="100%" height={270}>
@@ -294,7 +322,7 @@ function Stats() {
                     cursor={{ fill: "var(--bg-hover)", opacity: 0.45 }}
                     labelFormatter={(_, payload) =>
                       payload?.[0]?.payload?.fullDate
-                        ? `Ngày ${payload[0].payload.fullDate}`
+                        ? t("stats.tooltipDate", { date: payload[0].payload.fullDate })
                         : ""
                     }
                   />
@@ -304,14 +332,14 @@ function Stats() {
                   />
                   <Bar
                     dataKey="done"
-                    name="Hoàn thành"
+                    name={t("stats.legendDone")}
                     stackId="tasks"
                     fill="var(--success)"
                     radius={[0, 0, 4, 4]}
                   />
                   <Bar
                     dataKey="pending"
-                    name="Chưa xong"
+                    name={t("stats.legendPending")}
                     stackId="tasks"
                     fill="var(--accent)"
                     radius={[4, 4, 0, 0]}
@@ -322,17 +350,19 @@ function Stats() {
           )}
         </section>
 
-        {/* Biểu đồ tròn Donut: Phân bổ thời gian theo danh mục */}
         <section className="panel">
           <div className="panel-header">
-            <h2>Phân bổ thời gian</h2>
-            <span className="badge">{kpi.totalHours}h</span>
+            <h2>{t("stats.chartTimeAllocation")}</h2>
+            <span className="badge">
+              {kpi.totalHours}
+              {t("common.hourUnit")}
+            </span>
           </div>
 
           {isLoading ? (
-            <div className="chart-empty">Đang tải biểu đồ...</div>
+            <div className="chart-empty">{t("stats.chartLoading")}</div>
           ) : categoryStats.length === 0 ? (
-            <div className="chart-empty">Chưa có dữ liệu phân bổ thời gian</div>
+            <div className="chart-empty">{t("stats.chartNoAllocation")}</div>
           ) : (
             <div className="pie-panel-body">
               <div className="chart-box chart-box-pie">
@@ -356,7 +386,10 @@ function Stats() {
                     </Pie>
                     <Tooltip
                       contentStyle={TOOLTIP_STYLE}
-                      formatter={(value) => [`${value ?? 0}h`, "Thời lượng"]}
+                      formatter={(value) => [
+                        `${value ?? 0}${t("common.hourUnit")}`,
+                        t("stats.tooltipDuration"),
+                      ]}
                     />
                   </PieChart>
                 </ResponsiveContainer>
@@ -374,7 +407,8 @@ function Stats() {
                         {cat.name}
                       </span>
                       <strong>
-                        {cat.hours}h ({cat.percent}%)
+                        {cat.hours}
+                        {t("common.hourUnit")} ({cat.percent}%)
                       </strong>
                     </div>
 
@@ -395,15 +429,14 @@ function Stats() {
         </section>
       </div>
 
-      {/* Biểu đồ miền: Xu hướng giờ tập trung theo ngày */}
       <section className="panel">
         <div className="panel-header">
-          <h2>Giờ tập trung theo ngày</h2>
-          <span className="badge">TB {kpi.avgHours}h / ngày</span>
+          <h2>{t("stats.chartFocusTrend")}</h2>
+          <span className="badge">{t("stats.chartAvgBadge", { hours: kpi.avgHours })}</span>
         </div>
 
         {isLoading ? (
-          <div className="chart-empty">Đang tải biểu đồ...</div>
+          <div className="chart-empty">{t("stats.chartLoading")}</div>
         ) : (
           <div className="chart-box">
             <ResponsiveContainer width="100%" height={240}>
@@ -439,15 +472,18 @@ function Stats() {
                   contentStyle={TOOLTIP_STYLE}
                   labelFormatter={(_, payload) =>
                     payload?.[0]?.payload?.fullDate
-                      ? `Ngày ${payload[0].payload.fullDate}`
+                      ? t("stats.tooltipDate", { date: payload[0].payload.fullDate })
                       : ""
                   }
-                  formatter={(value) => [`${value ?? 0}h`, "Giờ tập trung"]}
+                  formatter={(value) => [
+                    `${value ?? 0}${t("common.hourUnit")}`,
+                    t("stats.tooltipFocusHours"),
+                  ]}
                 />
                 <Area
                   type="monotone"
                   dataKey="hours"
-                  name="Giờ tập trung"
+                  name={t("stats.tooltipFocusHours")}
                   stroke="var(--accent)"
                   strokeWidth={2.2}
                   fill="url(#focusHoursGradient)"

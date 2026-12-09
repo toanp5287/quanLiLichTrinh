@@ -1,5 +1,5 @@
 import type { Request, Response } from "express"
-import { getAllModel, singUpModel, find, updateRefreshToken, findUserByRefreshToken, revokeRefreshToken, editUserModel } from "../models/User.model.js"
+import { getAllModel, singUpModel, find, updateRefreshToken, findUserByRefreshToken, revokeRefreshToken, editUserModel, updateUserLanguageModel } from "../models/User.model.js"
 import bcrypt from "bcrypt";
 import Jwt from "jsonwebtoken";
 import { config } from "dotenv";
@@ -106,6 +106,7 @@ export const singin = async (req: Request, res: Response,) => {
         return res.status(201).json({
             success: true,
             data: accessToken,
+            language: checkEmail.language,
             message: "ĐĂNG NHẬP THÀNH CÔNG"
         });
     } catch (error) {
@@ -191,7 +192,7 @@ export const logout = async (req: Request, res: Response) => {
 export const getMe = async (req: Request, res: Response) => {
     const user = await prisma.user.findUnique({
         where: { id: req.user!.id },
-        select: { id: true, fullName: true, email: true },
+        select: { id: true, fullName: true, email: true, language: true },
     });
     return res.status(200).json({ success: true, data: user });
 };
@@ -213,3 +214,29 @@ export const editUser = async (req: Request, res: Response) => {
         });
     }
 }
+
+export const updateLanguage = async (req: Request, res: Response) => {
+    try {
+        const userId = req.user?.id;
+        if (!userId) {
+            return res.status(401).json({
+                success: false,
+                message: "Chưa đăng nhập",
+            });
+        }
+
+        const { language } = req.body as { language: string };
+        const data = await updateUserLanguageModel(userId, language);
+
+        return res.status(200).json({
+            success: true,
+            data,
+        });
+    } catch (error) {
+        console.log(error);
+        return res.status(500).json({
+            success: false,
+            message: "Lỗi server",
+        });
+    }
+};

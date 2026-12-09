@@ -1,12 +1,21 @@
 import React, { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
+import { useTranslation } from "react-i18next";
 import axiosClient from "../api/axiosClient";
+import {
+  SUPPORTED_LANGUAGES,
+  changeAppLanguage,
+  normalizeLanguage,
+  type SupportedLanguage,
+} from "../i18n";
+import LanguageSwitcher from "../component/LanguageSwitcher";
 
 interface UserInfo {
   id: string;
   email: string;
   fullName: string;
+  language?: string;
 }
 
 interface ProfileFieldErrors {
@@ -20,6 +29,7 @@ interface ApiErrorResponse {
 }
 
 function Setting() {
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const isLoggedIn = Boolean(localStorage.getItem("accessToken"));
 
@@ -28,6 +38,13 @@ function Setting() {
   const [fieldErrors, setFieldErrors] = useState<ProfileFieldErrors>({});
   const [errorMsg, setErrorMsg] = useState("");
   const [successMsg, setSuccessMsg] = useState("");
+
+  // Language state
+  const currentLang: SupportedLanguage = normalizeLanguage(
+    i18n.resolvedLanguage || i18n.language
+  );
+  const [languageMsg, setLanguageMsg] = useState("");
+  const [languageError, setLanguageError] = useState("");
 
   // Telegram reminder state
   const [telegramLinkUrl, setTelegramLinkUrl] = useState<string | null>(null);
@@ -62,9 +79,37 @@ function Setting() {
     if (telegramConnected && telegramLinkUrl) {
       setTelegramLinkUrl(null);
       setTelegramError("");
-      setTelegramMessage("Đã kết nối Telegram thành công! Bạn sẽ nhận nhắc nhở trước giờ bắt đầu.");
+      setTelegramMessage(t("settings.telegramConnectSuccess"));
     }
-  }, [telegramConnected, telegramLinkUrl]);
+  }, [telegramConnected, telegramLinkUrl, t]);
+
+  const updateLanguageMutation = useMutation({
+    mutationFn: async (language: SupportedLanguage) => {
+      const res = await axiosClient.patch("/api/users/language", { language });
+      return res.data;
+    },
+    onSuccess: (_, language) => {
+      setLanguageError("");
+      setLanguageMsg(t("settings.languageSaved"));
+      if (user) {
+        queryClient.setQueryData<UserInfo>(["me"], { ...user, language });
+      }
+      queryClient.invalidateQueries({ queryKey: ["me"] });
+    },
+    onError: () => {
+      setLanguageMsg("");
+      setLanguageError(t("settings.languageError"));
+    },
+  });
+
+  const handleLanguageChange = async (nextLang: string) => {
+    setLanguageError("");
+    setLanguageMsg("");
+    const normalized = await changeAppLanguage(nextLang);
+    if (isLoggedIn) {
+      updateLanguageMutation.mutate(normalized);
+    }
+  };
 
   const linkTelegramMutation = useMutation({
     mutationFn: async (): Promise<string> => {
@@ -78,16 +123,14 @@ function Setting() {
         !url.startsWith("https://t.me/") ||
         !url.includes("?start=")
       ) {
-        throw new Error(
-          "Đường dẫn liên kết Telegram không hợp lệ. Vui lòng kiểm tra cấu hình Bot."
-        );
+        throw new Error(t("settings.telegramInvalidUrl"));
       }
 
       return url;
     },
     onSuccess: (url) => {
       setTelegramError("");
-      setTelegramMessage("Mở Telegram và bấm Start để hoàn tất liên kết (hết hạn sau 10 phút).");
+      setTelegramMessage(t("settings.telegramOpenHint"));
       setTelegramLinkUrl(url);
       window.open(url, "_blank", "noopener,noreferrer");
     },
@@ -95,11 +138,11 @@ function Setting() {
       setTelegramMessage("");
       setTelegramLinkUrl(null);
       if (axios.isAxiosError<ApiErrorResponse>(err)) {
-        setTelegramError(err.response?.data?.message || "Không thể tạo liên kết Telegram");
+        setTelegramError(err.response?.data?.message || t("settings.telegramCreateError"));
       } else if (err instanceof Error) {
         setTelegramError(err.message);
       } else {
-        setTelegramError("Không thể kết nối đến server");
+        setTelegramError(t("common.serverError"));
       }
     },
   });
@@ -109,16 +152,16 @@ function Setting() {
     onSuccess: () => {
       setTelegramError("");
       setTelegramLinkUrl(null);
-      setTelegramMessage("Đã hủy liên kết Telegram.");
+      setTelegramMessage(t("settings.telegramUnlinkSuccess"));
       queryClient.setQueryData(["telegram-status"], { connected: false });
       queryClient.invalidateQueries({ queryKey: ["telegram-status"] });
     },
     onError: (err) => {
       setTelegramMessage("");
       if (axios.isAxiosError<ApiErrorResponse>(err)) {
-        setTelegramError(err.response?.data?.message || "Hủy liên kết Telegram thất bại");
+        setTelegramError(err.response?.data?.message || t("settings.telegramUnlinkError"));
       } else {
-        setTelegramError("Không thể kết nối đến server");
+        setTelegramError(t("common.serverError"));
       }
     },
   });
@@ -153,14 +196,15 @@ function Setting() {
     onSuccess: (res, variables) => {
       setErrorMsg("");
       setFieldErrors({});
-      setSuccessMsg("Cập nhật thông tin tài khoản thành công");
+      setSuccessMsg(t("settings.profileSuccess"));
 
       const updatedUser: UserInfo | undefined = res?.data
         ? {
-          id: res.data.id ?? user?.id ?? "",
-          fullName: res.data.fullName ?? variables.fullName,
-          email: res.data.email ?? variables.email,
-        }
+            id: res.data.id ?? user?.id ?? "",
+            fullName: res.data.fullName ?? variables.fullName,
+            email: res.data.email ?? variables.email,
+            language: res.data.language ?? user?.language,
+          }
         : user
           ? { ...user, ...variables }
           : undefined;
@@ -183,15 +227,15 @@ function Setting() {
           setFieldErrors(parsed);
           setErrorMsg(
             data?.message ||
-            parsed.fullName ||
-            parsed.email ||
-            "Vui lòng kiểm tra lại thông tin"
+              parsed.fullName ||
+              parsed.email ||
+              t("settings.profileErrorCheck")
           );
         } else {
-          setErrorMsg(data?.message || "Cập nhật thông tin thất bại");
+          setErrorMsg(data?.message || t("settings.profileErrorFailed"));
         }
       } else {
-        setErrorMsg("Không thể kết nối đến server");
+        setErrorMsg(t("common.serverError"));
       }
     },
   });
@@ -208,15 +252,15 @@ function Setting() {
     const errors: ProfileFieldErrors = {};
 
     if (!trimmedName) {
-      errors.fullName = "Vui lòng nhập họ và tên";
+      errors.fullName = t("settings.profileErrorName");
     }
     if (!trimmedEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      errors.email = "Email không hợp lệ";
+      errors.email = t("settings.profileErrorEmail");
     }
 
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
-      setErrorMsg(errors.fullName || errors.email || "Vui lòng kiểm tra lại thông tin");
+      setErrorMsg(errors.fullName || errors.email || t("settings.profileErrorCheck"));
       return;
     }
 
@@ -233,20 +277,20 @@ function Setting() {
 
   return (
     <div className="page-view page-settings">
-      {/* Header */}
       <header className="topbar">
         <div className="page-title">
-          <h1>Cài đặt hệ thống</h1>
-          <p>Tùy chỉnh tài khoản và cách hiển thị lịch trình</p>
+          <h1>{t("settings.title")}</h1>
+          <p>{t("settings.subtitle")}</p>
+        </div>
+        <div className="topbar-actions">
+          <LanguageSwitcher />
         </div>
       </header>
 
-      {/* Settings Grid */}
       <div className="settings-grid">
-        {/* Thông tin cá nhân */}
         <form className="panel" onSubmit={handleSubmit} noValidate>
           <div className="panel-header">
-            <h2>Thông tin cá nhân</h2>
+            <h2>{t("settings.profileTitle")}</h2>
           </div>
 
           {errorMsg && (
@@ -274,7 +318,7 @@ function Setting() {
           )}
 
           <div className="form-group">
-            <label htmlFor="user-name">Họ và tên</label>
+            <label htmlFor="user-name">{t("settings.fullNameLabel")}</label>
             <input
               id="user-name"
               type="text"
@@ -286,7 +330,7 @@ function Setting() {
                 if (successMsg) setSuccessMsg("");
               }}
               className={fieldErrors.fullName ? "input-error" : undefined}
-              placeholder={isLoadingUser ? "Đang tải..." : "Nhập họ và tên"}
+              placeholder={isLoadingUser ? t("common.loading") : t("settings.fullNamePlaceholder")}
             />
             {fieldErrors.fullName && (
               <span className="field-error">{fieldErrors.fullName}</span>
@@ -294,7 +338,7 @@ function Setting() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="user-email">Email</label>
+            <label htmlFor="user-email">{t("settings.emailLabel")}</label>
             <input
               id="user-email"
               type="email"
@@ -306,7 +350,7 @@ function Setting() {
                 if (successMsg) setSuccessMsg("");
               }}
               className={fieldErrors.email ? "input-error" : undefined}
-              placeholder={isLoadingUser ? "Đang tải..." : "tenban@example.com"}
+              placeholder={isLoadingUser ? t("common.loading") : t("auth.emailPlaceholder")}
             />
             {fieldErrors.email && (
               <span className="field-error">{fieldErrors.email}</span>
@@ -314,15 +358,46 @@ function Setting() {
           </div>
 
           <div className="form-group">
-            <label htmlFor="user-tz">Múi giờ</label>
+            <label htmlFor="user-tz">{t("settings.timezoneLabel")}</label>
             <select id="user-tz" defaultValue="hanoi">
-              <option value="hanoi">
-                (GMT+07:00) Hà Nội, TP. Hồ Chí Minh
-              </option>
-              <option value="utc">
-                (GMT+00:00) UTC
-              </option>
+              <option value="hanoi">{t("settings.tzHanoi")}</option>
+              <option value="utc">{t("settings.tzUtc")}</option>
             </select>
+          </div>
+
+          <div className="form-group">
+            <label htmlFor="user-language">{t("settings.languageLabel")}</label>
+            <select
+              id="user-language"
+              value={currentLang}
+              disabled={updateLanguageMutation.isPending}
+              onChange={(e) => void handleLanguageChange(e.target.value)}
+            >
+              {SUPPORTED_LANGUAGES.map((lang) => (
+                <option key={lang.code} value={lang.code}>
+                  {lang.label}
+                </option>
+              ))}
+            </select>
+            <p
+              style={{
+                marginTop: 6,
+                fontSize: 12,
+                color: "var(--text-muted)",
+              }}
+            >
+              {t("settings.languageHint")}
+            </p>
+            {languageError && (
+              <p className="telegram-feedback is-error" role="alert" style={{ marginTop: 6 }}>
+                {languageError}
+              </p>
+            )}
+            {languageMsg && !languageError && (
+              <p className="telegram-feedback is-success" role="status" style={{ marginTop: 6 }}>
+                {languageMsg}
+              </p>
+            )}
           </div>
 
           <button
@@ -337,25 +412,21 @@ function Setting() {
                   : "pointer",
             }}
           >
-            {updateProfileMutation.isPending ? "Đang lưu..." : "Lưu thay đổi"}
+            {updateProfileMutation.isPending ? t("common.saving") : t("common.saveChanges")}
           </button>
         </form>
 
-        {/* Tùy chọn lịch trình */}
         <section className="panel">
           <div className="panel-header">
-            <h2>Tùy chọn lịch trình</h2>
+            <h2>{t("settings.schedulePrefsTitle")}</h2>
           </div>
 
           <div className="toggle-list">
-            {/* Nhắc nhở qua Telegram */}
             <div className="toggle-row-card">
               <label className="toggle-row toggle-row-plain">
                 <div>
-                  <h4>Nhắc nhở trước giờ bắt đầu</h4>
-                  <p>
-                    Thông báo qua Telegram trước 15 phút khi đến khung giờ làm việc
-                  </p>
+                  <h4>{t("settings.telegramTitle")}</h4>
+                  <p>{t("settings.telegramDesc")}</p>
                 </div>
 
                 <input
@@ -374,12 +445,12 @@ function Setting() {
                   />
                   <span className="telegram-status-text">
                     {isLoadingTelegram
-                      ? "Đang kiểm tra trạng thái Telegram..."
+                      ? t("settings.telegramChecking")
                       : telegramConnected
-                        ? "Đã kết nối Telegram"
+                        ? t("settings.telegramConnected")
                         : telegramLinkUrl
-                          ? "Đang chờ xác nhận trên Telegram..."
-                          : "Chưa kết nối Telegram"}
+                          ? t("settings.telegramWaiting")
+                          : t("settings.telegramDisconnected")}
                   </span>
                 </div>
 
@@ -391,7 +462,9 @@ function Setting() {
                       disabled={isTelegramBusy}
                       onClick={() => unlinkTelegramMutation.mutate()}
                     >
-                      {unlinkTelegramMutation.isPending ? "Đang hủy..." : "Hủy liên kết"}
+                      {unlinkTelegramMutation.isPending
+                        ? t("settings.telegramUnlinking")
+                        : t("settings.telegramUnlinkBtn")}
                     </button>
                   ) : telegramLinkUrl ? (
                     <>
@@ -401,7 +474,7 @@ function Setting() {
                         rel="noopener noreferrer"
                         className="btn-outline btn-sm"
                       >
-                        Mở Telegram
+                        {t("settings.telegramOpenBtn")}
                       </a>
                       <button
                         type="button"
@@ -409,7 +482,9 @@ function Setting() {
                         disabled={isFetchingTelegram}
                         onClick={() => refetchTelegramStatus()}
                       >
-                        {isFetchingTelegram ? "Đang kiểm tra..." : "Kiểm tra lại"}
+                        {isFetchingTelegram
+                          ? t("settings.telegramCheckingShort")
+                          : t("settings.telegramRecheckBtn")}
                       </button>
                       <button
                         type="button"
@@ -417,7 +492,7 @@ function Setting() {
                         disabled={isTelegramBusy}
                         onClick={() => linkTelegramMutation.mutate()}
                       >
-                        Tạo link mới
+                        {t("settings.telegramNewLinkBtn")}
                       </button>
                     </>
                   ) : (
@@ -427,7 +502,9 @@ function Setting() {
                       disabled={isLoadingTelegram || isTelegramBusy}
                       onClick={() => linkTelegramMutation.mutate()}
                     >
-                      {linkTelegramMutation.isPending ? "Đang tạo link..." : "Kết nối Telegram"}
+                      {linkTelegramMutation.isPending
+                        ? t("settings.telegramCreatingLink")
+                        : t("settings.telegramConnectBtn")}
                     </button>
                   )}
                 </div>
@@ -445,24 +522,20 @@ function Setting() {
               )}
             </div>
 
-            {/* Định dạng 24 giờ */}
             <label className="toggle-row">
               <div>
-                <h4>Định dạng 24 giờ</h4>
-                <p>Hiển thị 14:00 thay vì 02:00 PM</p>
+                <h4>{t("settings.format24hTitle")}</h4>
+                <p>{t("settings.format24hDesc")}</p>
               </div>
 
               <input type="checkbox" defaultChecked />
               <span className="switch"></span>
             </label>
 
-            {/* Chế độ tập trung */}
             <label className="toggle-row">
               <div>
-                <h4>Chế độ tập trung</h4>
-                <p>
-                  Ẩn các công việc đã hoàn thành khỏi danh sách hôm nay
-                </p>
+                <h4>{t("settings.focusModeTitle")}</h4>
+                <p>{t("settings.focusModeDesc")}</p>
               </div>
 
               <input type="checkbox" />

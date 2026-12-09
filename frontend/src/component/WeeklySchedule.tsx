@@ -2,54 +2,37 @@ import { useEffect, useMemo, type CSSProperties } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { addWeeks, eachDayOfInterval, format, isToday, subWeeks } from "date-fns";
 import { AlertCircle, Check } from "lucide-react";
-import axiosClient from "../api/axiosClient";
-
-interface Category {
-    id: string;
-    name: string;
-    color: string;
-    icon?: string | null;
-}
-
-interface ScheduleItem {
-    id: string;
-    title: string;
-    description?: string | null;
-    date: string;
-    startTime: string;
-    endTime: string;
-    durationMin: number;
-    status: "TODO" | "IN_PROGRESS" | "DONE" | "MISSED";
-    priority: "LOW" | "MEDIUM" | "HIGH";
-    category?: Category | null;
-}
+import { useTranslation } from "react-i18next";
+import { weekScheduleQuery, type ScheduleItem } from "../queries/scheduleQuery";
 
 interface WeeklyScheduleProps {
     monday: Date;
     sunday: Date;
 }
 
-const DAY_LABELS = ["Thứ 2", "Thứ 3", "Thứ 4", "Thứ 5", "Thứ 6", "Thứ 7", "Chủ nhật"];
-
-const weekScheduleQuery = (targetDate: string) => ({
-    queryKey: ["schedules", "week", targetDate] as const,
-    queryFn: async (): Promise<ScheduleItem[]> => {
-        const res = await axiosClient.get(`/api/schedule/${targetDate}`, {
-            params: { type: "week" },
-        });
-        return res.data.data;
-    },
-    staleTime: 5 * 60 * 1000,
-});
-
 function WeeklySchedule({ monday, sunday }: WeeklyScheduleProps) {
+    const { t, i18n } = useTranslation();
     const queryClient = useQueryClient();
     const apiDate = format(monday, "yyyy-MM-dd");
     const days = useMemo(() => {
         return eachDayOfInterval({ start: monday, end: sunday });
     }, [monday.getTime(), sunday.getTime()]);
 
-    const { data: schedules = [], isLoading, isError } = useQuery<ScheduleItem[]>({
+    const weekdayFormatter = useMemo(
+        () => new Intl.DateTimeFormat(i18n.language, { weekday: "short" }),
+        [i18n.language]
+    );
+    const fullDateFormatter = useMemo(
+        () =>
+            new Intl.DateTimeFormat(i18n.language, {
+                day: "2-digit",
+                month: "2-digit",
+                year: "numeric",
+            }),
+        [i18n.language]
+    );
+
+    const { data: schedules = [], isLoading, isError } = useQuery({
         ...weekScheduleQuery(apiDate),
         placeholderData: keepPreviousData,
     });
@@ -86,28 +69,31 @@ function WeeklySchedule({ monday, sunday }: WeeklyScheduleProps) {
 
     if (isLoading) {
         return (
-            <section className="panel week-panel" aria-busy="true" aria-label="Đang tải lịch trình tuần">
+            <section className="panel week-panel" aria-busy="true" aria-label={t("week.loadingAria")}>
                 <div className="panel-header">
-                    <h2>Tổng quan 7 ngày</h2>
-                    <span className="badge">Đang tải...</span>
+                    <h2>{t("week.overviewTitle")}</h2>
+                    <span className="badge">{t("common.loading")}</span>
                 </div>
                 <div className="week-scroll">
                     <div className="week-grid">
-                        {DAY_LABELS.map((label) => (
-                            <div key={label} className="day-col day-col-skeleton">
-                                <div className="day-head">
-                                    <div className="day-head-left">
-                                        <span className="day-label">{label}</span>
-                                        <span className="skeleton-line skeleton-xs" />
+                        {days.map((day) => {
+                            const dateKey = format(day, "yyyy-MM-dd");
+                            return (
+                                <div key={dateKey} className="day-col day-col-skeleton">
+                                    <div className="day-head">
+                                        <div className="day-head-left">
+                                            <span className="day-label">{weekdayFormatter.format(day)}</span>
+                                            <span className="skeleton-line skeleton-xs" />
+                                        </div>
+                                        <span className="skeleton-box" />
                                     </div>
-                                    <span className="skeleton-box" />
+                                    <div className="day-events">
+                                        <div className="skeleton-event" />
+                                        <div className="skeleton-event" />
+                                    </div>
                                 </div>
-                                <div className="day-events">
-                                    <div className="skeleton-event" />
-                                    <div className="skeleton-event" />
-                                </div>
-                            </div>
-                        ))}
+                            );
+                        })}
                     </div>
                 </div>
             </section>
@@ -119,7 +105,7 @@ function WeeklySchedule({ monday, sunday }: WeeklyScheduleProps) {
             <section className="panel week-panel">
                 <div className="week-error-state" role="alert">
                     <AlertCircle size={16} />
-                    <span>Không thể tải lịch trình tuần. Vui lòng thử lại sau.</span>
+                    <span>{t("week.loadError")}</span>
                 </div>
             </section>
         );
@@ -128,12 +114,12 @@ function WeeklySchedule({ monday, sunday }: WeeklyScheduleProps) {
     return (
         <section className="panel week-panel">
             <div className="panel-header">
-                <h2>Tổng quan 7 ngày</h2>
+                <h2>{t("week.overviewTitle")}</h2>
                 <div className="week-panel-badges">
-                    <span className="badge">{totalTasks} công việc</span>
+                    <span className="badge">{t("week.taskCount", { count: totalTasks })}</span>
                     {totalTasks > 0 && (
                         <span className="badge badge-done">
-                            {totalDone}/{totalTasks} hoàn thành
+                            {t("week.doneCount", { done: totalDone, total: totalTasks })}
                         </span>
                     )}
                 </div>
@@ -154,19 +140,21 @@ function WeeklySchedule({ monday, sunday }: WeeklyScheduleProps) {
                             >
                                 <div className="day-head">
                                     <div className="day-head-left">
-                                        <span className="day-label">{DAY_LABELS[index]}</span>
+                                        <span className="day-label">{weekdayFormatter.format(day)}</span>
                                         <span className="day-sub">
-                                            {dayTasks.length > 0 ? `${dayTasks.length} việc` : "Trống"}
+                                            {dayTasks.length > 0
+                                                ? t("week.dayTasks", { count: dayTasks.length })
+                                                : t("week.dayEmptySub")}
                                         </span>
                                     </div>
-                                    <strong className="day-num" title={format(day, "dd/MM/yyyy")}>
+                                    <strong className="day-num" title={fullDateFormatter.format(day)}>
                                         {format(day, "dd")}
                                     </strong>
                                 </div>
 
                                 <div className="day-events">
                                     {dayTasks.length === 0 ? (
-                                        <p className="day-empty">Không có lịch</p>
+                                        <p className="day-empty">{t("week.noSchedule")}</p>
                                     ) : (
                                         dayTasks.map((task) => {
                                             const eventColor = task.category?.color ?? "#3b82f6";
@@ -185,17 +173,26 @@ function WeeklySchedule({ monday, sunday }: WeeklyScheduleProps) {
                                                         </small>
 
                                                         {task.status === "DONE" && (
-                                                            <span className="week-event-status is-done" title="Hoàn thành">
+                                                            <span
+                                                                className="week-event-status is-done"
+                                                                title={t("status.DONE")}
+                                                            >
                                                                 <Check size={12} strokeWidth={2.5} />
                                                             </span>
                                                         )}
                                                         {task.status === "MISSED" && (
-                                                            <span className="week-event-status is-missed" title="Bỏ lỡ">
+                                                            <span
+                                                                className="week-event-status is-missed"
+                                                                title={t("status.MISSED")}
+                                                            >
                                                                 <AlertCircle size={12} strokeWidth={2.2} />
                                                             </span>
                                                         )}
                                                         {task.status === "IN_PROGRESS" && (
-                                                            <span className="week-event-dot is-progress" title="Đang làm" />
+                                                            <span
+                                                                className="week-event-dot is-progress"
+                                                                title={t("status.IN_PROGRESS")}
+                                                            />
                                                         )}
                                                     </div>
 
@@ -215,7 +212,9 @@ function WeeklySchedule({ monday, sunday }: WeeklyScheduleProps) {
                                                                 </span>
                                                             )}
                                                             {task.priority === "HIGH" && (
-                                                                <span className="week-event-prio">Cao</span>
+                                                                <span className="week-event-prio">
+                                                                    {t("priority.short.HIGH")}
+                                                                </span>
                                                             )}
                                                         </div>
                                                     )}

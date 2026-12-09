@@ -1,8 +1,11 @@
 import { Link, useNavigate } from "react-router-dom";
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
+import { useTranslation } from "react-i18next";
 import axiosClient from "../api/axiosClient";
 import PasswordInput from "../component/PasswordInput";
+import LanguageSwitcher from "../component/LanguageSwitcher";
+import { changeAppLanguage } from "../i18n";
 
 interface LoginFieldErrors {
   email?: string;
@@ -16,6 +19,7 @@ interface ApiErrorResponse {
 }
 
 function Login() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -48,6 +52,9 @@ function Login() {
       const res = await axiosClient.post("/api/user/singIn", { email, password, confirmPassword });
 
       localStorage.setItem("accessToken", res.data.data);
+      if (res.data?.language) {
+        await changeAppLanguage(res.data.language);
+      }
       setLoginSuccess(true);
       redirectTimerRef.current = window.setTimeout(() => {
         navigate("/", { replace: true });
@@ -69,12 +76,12 @@ function Login() {
             parsedFieldErrors.email ||
             parsedFieldErrors.password ||
             parsedFieldErrors.confirmPassword;
-          setError(data?.message || firstFieldError || "Vui lòng kiểm tra lại thông tin đăng nhập");
+          setError(data?.message || firstFieldError || t("auth.login.errorCheckInfo"));
         } else {
-          setError(data?.message || "Đăng nhập thất bại");
+          setError(data?.message || t("auth.login.errorFailed"));
         }
       } else {
-        setError("Không thể kết nối đến server");
+        setError(t("common.serverError"));
       }
     } finally {
       setLoading(false);
@@ -83,16 +90,19 @@ function Login() {
 
   return (
     <div className="auth-shell">
+      <div className="auth-lang-anchor">
+        <LanguageSwitcher variant="floating" />
+      </div>
       <div className={`auth-container ${loginSuccess ? "is-exiting" : ""}`}>
         <div className="auth-brand">
           <span className="brand-mark" aria-hidden="true">DP</span>
-          <span className="brand-name">Daily Planner</span>
+          <span className="brand-name">{t("common.appName")}</span>
         </div>
 
         <section className="auth-card">
           <div className="auth-header">
-            <h1>Đăng nhập</h1>
-            <p>Đăng nhập để tiếp tục quản lý lịch trình của bạn</p>
+            <h1>{t("auth.login.title")}</h1>
+            <p>{t("auth.login.subtitle")}</p>
           </div>
 
           {error && (
@@ -103,7 +113,7 @@ function Login() {
 
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
             <div className="form-group">
-              <label htmlFor="login-email">Email</label>
+              <label htmlFor="login-email">{t("auth.email")}</label>
               <input
                 id="login-email"
                 type="email"
@@ -113,7 +123,7 @@ function Login() {
                   clearFieldError("email");
                 }}
                 className={fieldErrors.email ? "input-error" : undefined}
-                placeholder="tenban@example.com"
+                placeholder={t("auth.emailPlaceholder")}
                 autoComplete="email"
               />
               {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
@@ -121,9 +131,9 @@ function Login() {
 
             <div className="form-group">
               <div className="auth-label-row">
-                <label htmlFor="login-password">Mật khẩu</label>
+                <label htmlFor="login-password">{t("auth.password")}</label>
                 <a href="#forgot-password" className="auth-link-muted">
-                  Quên mật khẩu?
+                  {t("auth.login.forgotPassword")}
                 </a>
               </div>
               <PasswordInput
@@ -134,14 +144,14 @@ function Login() {
                   clearFieldError("password");
                 }}
                 className={fieldErrors.password ? "input-error" : undefined}
-                placeholder="Nhập mật khẩu"
+                placeholder={t("auth.passwordPlaceholder")}
                 autoComplete="current-password"
               />
               {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
             </div>
 
             <div className="form-group">
-              <label htmlFor="login-confirm-password">Xác nhận mật khẩu</label>
+              <label htmlFor="login-confirm-password">{t("auth.confirmPassword")}</label>
               <PasswordInput
                 id="login-confirm-password"
                 value={confirmPassword}
@@ -150,7 +160,7 @@ function Login() {
                   clearFieldError("confirmPassword");
                 }}
                 className={fieldErrors.confirmPassword ? "input-error" : undefined}
-                placeholder="Nhập lại mật khẩu"
+                placeholder={t("auth.confirmPasswordPlaceholder")}
                 autoComplete="current-password"
               />
               {fieldErrors.confirmPassword && (
@@ -161,7 +171,7 @@ function Login() {
             <label className="auth-checkbox">
               <input type="checkbox" />
               <span className="custom-checkbox"></span>
-              <span>Ghi nhớ đăng nhập</span>
+              <span>{t("auth.login.rememberMe")}</span>
             </label>
 
             <button
@@ -170,14 +180,18 @@ function Login() {
               disabled={loading || loginSuccess}
               style={{ padding: 10, cursor: loading || loginSuccess ? "not-allowed" : "pointer" }}
             >
-              {loading ? "Đang đăng nhập..." : loginSuccess ? "Đăng nhập thành công!" : "Đăng nhập"}
+              {loading
+                ? t("auth.login.submitting")
+                : loginSuccess
+                  ? t("auth.login.successBtn")
+                  : t("auth.login.submit")}
             </button>
           </form>
 
           <div className="auth-footer">
-            <span>Chưa có tài khoản?</span>
+            <span>{t("auth.login.noAccount")}</span>
             <Link to="/register" className="auth-link">
-              Đăng ký ngay
+              {t("auth.login.registerNow")}
             </Link>
           </div>
         </section>
@@ -186,7 +200,7 @@ function Login() {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
             <polyline points="15 18 9 12 15 6" />
           </svg>
-          <span>Quay lại bảng điều khiển</span>
+          <span>{t("auth.backToDashboard")}</span>
         </Link>
       </div>
 
@@ -198,8 +212,8 @@ function Login() {
                 <polyline points="20 6 9 17 4 12" />
               </svg>
             </div>
-            <h2>Đăng nhập thành công</h2>
-            <p>Đang chuyển đến bảng điều khiển...</p>
+            <h2>{t("auth.login.successTitle")}</h2>
+            <p>{t("auth.login.successRedirect")}</p>
             <div className="auth-success-bar">
               <span className="auth-success-bar-fill" />
             </div>

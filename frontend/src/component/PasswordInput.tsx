@@ -1,10 +1,12 @@
 import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
 
 interface PasswordInputProps extends Omit<React.InputHTMLAttributes<HTMLInputElement>, "type"> {
   id: string;
 }
 
 function PasswordInput({ id, className, ...props }: PasswordInputProps) {
+  const { t } = useTranslation();
   const [visible, setVisible] = useState(false);
 
   return (
@@ -19,9 +21,9 @@ function PasswordInput({ id, className, ...props }: PasswordInputProps) {
         type="button"
         className="password-toggle"
         onClick={() => setVisible((prev) => !prev)}
-        aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+        aria-label={visible ? t("auth.hidePassword") : t("auth.showPassword")}
         aria-pressed={visible}
-        title={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+        title={visible ? t("auth.hidePassword") : t("auth.showPassword")}
       >
         {visible ? (
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">

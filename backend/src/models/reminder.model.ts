@@ -1,6 +1,6 @@
 import { prisma } from "../config/prisma.js";
 
-import { sendTelegramMessage } from "./telegram.model.js";
+import { getTelegramMessages, sendTelegramMessage } from "./telegram.model.js";
 
 let isRunning = false;
 
@@ -35,7 +35,7 @@ export async function runReminderCheck() {
                 user: { telegramChatId: { not: null } },
             },
             include: {
-                user: { select: { fullName: true, telegramChatId: true } },
+                user: { select: { fullName: true, telegramChatId: true, language: true } },
             },
         });
 
@@ -51,11 +51,12 @@ export async function runReminderCheck() {
             if (diffMin >= 0 && diffMin <= task.remindBeforeMin) {
                 try {
                     const minutesLeft = Math.max(1, Math.ceil(diffMin));
-                    const msg =
-                        `⏰ <b>Nhắc lịch trình sắp diễn ra</b>\n` +
-                        `• Công việc: <b>${task.title}</b>\n` +
-                        `• Thời gian: ${task.startTime}${task.endTime ? ` – ${task.endTime}` : ""}\n` +
-                        `• Bắt đầu sau khoảng <b>${minutesLeft} phút</b>`;
+                    const timeRange = `${task.startTime}${task.endTime ? ` – ${task.endTime}` : ""}`;
+                    const msg = getTelegramMessages(task.user.language).reminder({
+                        title: task.title,
+                        timeRange,
+                        minutesLeft,
+                    });
 
                     await sendTelegramMessage(chatId, msg);
 

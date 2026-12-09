@@ -55,3 +55,7 @@ export const validateEditUser = z.object({
     email: z.string().email('Email không hợp lệ'),
     fullName: z.string().min(1, 'Vui lòng nhập họ và tên')
 })
+
+export const validateUpdateLanguage = z.object({
+    language: z.enum(["vi", "en", "ja", "ko", "zh"]),
+})

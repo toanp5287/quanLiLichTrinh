@@ -10,6 +10,7 @@ const router = express.Router(
 )
 
 router.use('/user', userRouter)
+router.use('/users', userRouter)
 router.use('/category', categoryRouter)
 router.use('/schedule', scheduleRouter)
 router.use("/telegram", telegramRouter);

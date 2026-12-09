@@ -1,8 +1,10 @@
 import { Link, useNavigate } from "react-router-dom";
 import React, { useEffect, useRef, useState } from "react";
 import axios from "axios";
+import { useTranslation } from "react-i18next";
 import axiosClient from "../api/axiosClient";
 import PasswordInput from "../component/PasswordInput";
+import LanguageSwitcher from "../component/LanguageSwitcher";
 
 interface RegisterFieldErrors {
   fullName?: string;
@@ -18,6 +20,7 @@ interface ApiErrorResponse {
 }
 
 function Register() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [fullName, setFullName] = useState("");
   const [email, setEmail] = useState("");
@@ -46,25 +49,25 @@ function Register() {
     const errors: RegisterFieldErrors = {};
 
     if (!fullName.trim()) {
-      errors.fullName = "Vui lòng nhập họ và tên";
+      errors.fullName = t("auth.register.errorFullName");
     }
 
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      errors.email = "Email không hợp lệ";
+      errors.email = t("auth.register.errorEmail");
     }
 
     if (password.length < 6) {
-      errors.password = "Mật khẩu tối thiểu 6 ký tự";
+      errors.password = t("auth.register.errorPasswordMin");
     }
 
     if (!confirmPassword) {
-      errors.confirmPassword = "Vui lòng nhập lại mật khẩu";
+      errors.confirmPassword = t("auth.register.errorConfirmRequired");
     } else if (password !== confirmPassword) {
-      errors.confirmPassword = "Mật khẩu xác nhận không khớp";
+      errors.confirmPassword = t("auth.register.errorConfirmMismatch");
     }
 
     if (!agreed) {
-      errors.agreed = "Vui lòng đồng ý với điều khoản sử dụng";
+      errors.agreed = t("auth.register.errorAgree");
     }
 
     return errors;
@@ -84,7 +87,7 @@ function Register() {
         clientErrors.password ||
         clientErrors.confirmPassword ||
         clientErrors.agreed;
-      setError(firstError || "Vui lòng kiểm tra lại thông tin đăng ký");
+      setError(firstError || t("auth.register.errorCheckInfo"));
       return;
     }
 
@@ -119,12 +122,12 @@ function Register() {
             parsedFieldErrors.fullName ||
             parsedFieldErrors.email ||
             parsedFieldErrors.password;
-          setError(data?.message || firstFieldError || "Vui lòng kiểm tra lại thông tin đăng ký");
+          setError(data?.message || firstFieldError || t("auth.register.errorCheckInfo"));
         } else {
-          setError(data?.message || "Đăng ký thất bại");
+          setError(data?.message || t("auth.register.errorFailed"));
         }
       } else {
-        setError("Không thể kết nối đến server");
+        setError(t("common.serverError"));
       }
     } finally {
       setLoading(false);
@@ -133,16 +136,19 @@ function Register() {
 
   return (
     <div className="auth-shell">
+      <div className="auth-lang-anchor">
+        <LanguageSwitcher variant="floating" />
+      </div>
       <div className={`auth-container ${registerSuccess ? "is-exiting" : ""}`}>
         <div className="auth-brand">
           <span className="brand-mark" aria-hidden="true">DP</span>
-          <span className="brand-name">Daily Planner</span>
+          <span className="brand-name">{t("common.appName")}</span>
         </div>
 
         <section className="auth-card">
           <div className="auth-header">
-            <h1>Tạo tài khoản</h1>
-            <p>Bắt đầu sắp xếp công việc và thời gian hiệu quả hơn</p>
+            <h1>{t("auth.register.title")}</h1>
+            <p>{t("auth.register.subtitle")}</p>
           </div>
 
           {error && (
@@ -153,7 +159,7 @@ function Register() {
 
           <form className="auth-form" onSubmit={handleSubmit} noValidate>
             <div className="form-group">
-              <label htmlFor="reg-name">Họ và tên</label>
+              <label htmlFor="reg-name">{t("auth.fullName")}</label>
               <input
                 id="reg-name"
                 type="text"
@@ -163,14 +169,14 @@ function Register() {
                   clearFieldError("fullName");
                 }}
                 className={fieldErrors.fullName ? "input-error" : undefined}
-                placeholder="Nguyễn Văn A"
+                placeholder={t("auth.fullNamePlaceholder")}
                 autoComplete="name"
               />
               {fieldErrors.fullName && <span className="field-error">{fieldErrors.fullName}</span>}
             </div>
 
             <div className="form-group">
-              <label htmlFor="reg-email">Email</label>
+              <label htmlFor="reg-email">{t("auth.email")}</label>
               <input
                 id="reg-email"
                 type="email"
@@ -180,14 +186,14 @@ function Register() {
                   clearFieldError("email");
                 }}
                 className={fieldErrors.email ? "input-error" : undefined}
-                placeholder="tenban@example.com"
+                placeholder={t("auth.emailPlaceholder")}
                 autoComplete="email"
               />
               {fieldErrors.email && <span className="field-error">{fieldErrors.email}</span>}
             </div>
 
             <div className="form-group">
-              <label htmlFor="reg-password">Mật khẩu</label>
+              <label htmlFor="reg-password">{t("auth.password")}</label>
               <PasswordInput
                 id="reg-password"
                 value={password}
@@ -196,14 +202,14 @@ function Register() {
                   clearFieldError("password");
                 }}
                 className={fieldErrors.password ? "input-error" : undefined}
-                placeholder="Tối thiểu 6 ký tự"
+                placeholder={t("auth.passwordMinPlaceholder")}
                 autoComplete="new-password"
               />
               {fieldErrors.password && <span className="field-error">{fieldErrors.password}</span>}
             </div>
 
             <div className="form-group">
-              <label htmlFor="reg-confirm">Xác nhận mật khẩu</label>
+              <label htmlFor="reg-confirm">{t("auth.confirmPassword")}</label>
               <PasswordInput
                 id="reg-confirm"
                 value={confirmPassword}
@@ -212,7 +218,7 @@ function Register() {
                   clearFieldError("confirmPassword");
                 }}
                 className={fieldErrors.confirmPassword ? "input-error" : undefined}
-                placeholder="Nhập lại mật khẩu"
+                placeholder={t("auth.confirmPasswordPlaceholder")}
                 autoComplete="new-password"
               />
               {fieldErrors.confirmPassword && (
@@ -230,7 +236,7 @@ function Register() {
                 }}
               />
               <span className="custom-checkbox"></span>
-              <span>Tôi đồng ý với điều khoản sử dụng và chính sách bảo mật</span>
+              <span>{t("auth.register.agreeTerms")}</span>
             </label>
             {fieldErrors.agreed && (
               <span className="field-error" style={{ marginTop: -12, marginBottom: 14 }}>
@@ -245,17 +251,17 @@ function Register() {
               style={{ cursor: loading || registerSuccess ? "not-allowed" : "pointer" }}
             >
               {loading
-                ? "Đang đăng ký..."
+                ? t("auth.register.submitting")
                 : registerSuccess
-                  ? "Đăng ký thành công!"
-                  : "Đăng ký tài khoản"}
+                  ? t("auth.register.successBtn")
+                  : t("auth.register.submit")}
             </button>
           </form>
 
           <div className="auth-footer">
-            <span>Đã có tài khoản?</span>
+            <span>{t("auth.register.hasAccount")}</span>
             <Link to="/login" className="auth-link">
-              Đăng nhập
+              {t("auth.register.loginNow")}
             </Link>
           </div>
         </section>
@@ -264,7 +270,7 @@ function Register() {
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
             <polyline points="15 18 9 12 15 6" />
           </svg>
-          <span>Quay lại bảng điều khiển</span>
+          <span>{t("auth.backToDashboard")}</span>
         </Link>
       </div>
 
@@ -276,8 +282,8 @@ function Register() {
                 <polyline points="20 6 9 17 4 12" />
               </svg>
             </div>
-            <h2>Đăng ký thành công</h2>
-            <p>Đang chuyển đến trang đăng nhập...</p>
+            <h2>{t("auth.register.successTitle")}</h2>
+            <p>{t("auth.register.successRedirect")}</p>
             <div className="auth-success-bar">
               <span className="auth-success-bar-fill" />
             </div>

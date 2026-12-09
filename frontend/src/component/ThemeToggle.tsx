@@ -1,5 +1,6 @@
 import "@theme-toggles/react/styles/around.css";
 import { Around } from "@theme-toggles/react";
+import { useTranslation } from "react-i18next";
 import { useTheme } from "../context/ThemeContext";
 
 interface ThemeToggleProps {
@@ -7,9 +8,10 @@ interface ThemeToggleProps {
 }
 
 function ThemeToggle({ className }: ThemeToggleProps) {
+  const { t } = useTranslation();
   const { theme, toggleTheme } = useTheme();
   const isDark = theme === "dark";
-  const label = isDark ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối";
+  const label = isDark ? t("nav.switchToLight") : t("nav.switchToDark");
 
   return (
     <Around

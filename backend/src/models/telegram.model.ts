@@ -71,11 +71,107 @@ export async function sendTelegramMessage(chatId: string, text: string) {
     return data;
 }
 
+export type SupportedTelegramLang = "vi" | "en" | "ja" | "ko" | "zh";
+
+export function normalizeTelegramLang(raw?: string | null): SupportedTelegramLang {
+    const code = raw?.trim().toLowerCase().split("-")[0];
+    switch (code) {
+        case "vi":
+        case "en":
+        case "ja":
+        case "ko":
+        case "zh":
+            return code;
+        default:
+            return "en";
+    }
+}
+
+interface TelegramBotMessages {
+    welcome: string;
+    invalidToken: string;
+    linkSuccess: (fullName: string) => string;
+    reminder: (params: { title: string; timeRange: string; minutesLeft: number }) => string;
+}
+
+const TELEGRAM_MESSAGES: Record<SupportedTelegramLang, TelegramBotMessages> = {
+    vi: {
+        welcome:
+            "👋 Chào bạn! Hãy bấm nút <b>Liên kết Telegram</b> trên web để kích hoạt nhắc lịch tự động nhé.",
+        invalidToken:
+            "❌ Mã liên kết không hợp lệ hoặc đã hết hạn. Vui lòng tạo lại liên kết mới trên web.",
+        linkSuccess: (fullName) =>
+            `✅ Liên kết thành công với tài khoản <b>${fullName}</b>!\nBot sẽ tự động nhắn tin nhắc bạn trước khi các lịch trình bắt đầu.`,
+        reminder: ({ title, timeRange, minutesLeft }) =>
+            `⏰ <b>Nhắc lịch trình sắp diễn ra</b>\n` +
+            `• Công việc: <b>${title}</b>\n` +
+            `• Thời gian: ${timeRange}\n` +
+            `• Bắt đầu sau khoảng <b>${minutesLeft} phút</b>`,
+    },
+    en: {
+        welcome:
+            "👋 Hello! Please click the <b>Link Telegram</b> button on the web app to enable automatic schedule reminders.",
+        invalidToken:
+            "❌ The link code is invalid or has expired. Please generate a new link on the web app.",
+        linkSuccess: (fullName) =>
+            `✅ Successfully linked with account <b>${fullName}</b>!\nThe bot will automatically remind you before your scheduled tasks start.`,
+        reminder: ({ title, timeRange, minutesLeft }) =>
+            `⏰ <b>Upcoming Schedule Reminder</b>\n` +
+            `• Task: <b>${title}</b>\n` +
+            `• Time: ${timeRange}\n` +
+            `• Starts in about <b>${minutesLeft} min</b>`,
+    },
+    ja: {
+        welcome:
+            "👋 こんにちは！自動リマインダーを有効にするには、Webアプリで<b>Telegramを連携</b>ボタンを押してください。",
+        invalidToken:
+            "❌ 連携コードが無効または期限切れです。Webアプリで新しいリンクを作成してください。",
+        linkSuccess: (fullName) =>
+            `✅ アカウント <b>${fullName}</b> との連携が完了しました！\n予定の開始前にボットが自動でリマインドします。`,
+        reminder: ({ title, timeRange, minutesLeft }) =>
+            `⏰ <b>まもなく予定が始まります</b>\n` +
+            `• タスク: <b>${title}</b>\n` +
+            `• 時間: ${timeRange}\n` +
+            `• あと約 <b>${minutesLeft}分</b> で開始`,
+    },
+    ko: {
+        welcome:
+            "👋 안녕하세요! 자동 일정 알림을 활성화하려면 웹 앱에서 <b>Telegram 연동</b> 버튼을 눌러주세요.",
+        invalidToken:
+            "❌ 연동 코드가 유효하지 않거나 만료되었습니다. 웹 앱에서 새 링크를 생성해 주세요.",
+        linkSuccess: (fullName) =>
+            `✅ <b>${fullName}</b> 계정과 성공적으로 연동되었습니다!\n일정이 시작되기 전에 봇이 자동으로 알림을 보내드립니다.`,
+        reminder: ({ title, timeRange, minutesLeft }) =>
+            `⏰ <b>곧 시작되는 일정 알림</b>\n` +
+            `• 할 일: <b>${title}</b>\n` +
+            `• 시간: ${timeRange}\n` +
+            `• 약 <b>${minutesLeft}분</b> 후 시작`,
+    },
+    zh: {
+        welcome:
+            "👋 你好！请在网页端点击<b>绑定 Telegram</b> 按钮以开启自动日程提醒。",
+        invalidToken:
+            "❌ 绑定链接无效或已过期，请在网页端重新生成新的绑定链接。",
+        linkSuccess: (fullName) =>
+            `✅ 已成功绑定账号 <b>${fullName}</b>！\n机器人将在日程开始前自动向你发送提醒。`,
+        reminder: ({ title, timeRange, minutesLeft }) =>
+            `⏰ <b>日程即将开始提醒</b>\n` +
+            `• 任务: <b>${title}</b>\n` +
+            `• 时间: ${timeRange}\n` +
+            `• 约 <b>${minutesLeft} 分钟</b> 后开始`,
+    },
+};
+
+export function getTelegramMessages(lang?: string | null): TelegramBotMessages {
+    return TELEGRAM_MESSAGES[normalizeTelegramLang(lang)];
+}
+
 interface TelegramUpdate {
     update_id: number;
     message?: {
         text?: string;
         chat?: { id: number };
+        from?: { language_code?: string };
     };
 }
 
@@ -86,11 +182,20 @@ export async function handleTelegramUpdate(update: TelegramUpdate) {
 
     if (!text || !chatId) return;
 
+    const resolveChatLang = async (): Promise<SupportedTelegramLang> => {
+        const linkedUser = await prisma.user.findUnique({
+            where: { telegramChatId: chatId },
+            select: { language: true },
+        });
+        if (linkedUser?.language) {
+            return normalizeTelegramLang(linkedUser.language);
+        }
+        return normalizeTelegramLang(update.message?.from?.language_code);
+    };
+
     if (text === "/start") {
-        await sendTelegramMessage(
-            chatId,
-            "👋 Chào bạn! Hãy bấm nút <b>Liên kết Telegram</b> trên web để kích hoạt nhắc lịch tự động nhé."
-        );
+        const lang = await resolveChatLang();
+        await sendTelegramMessage(chatId, getTelegramMessages(lang).welcome);
         return;
     }
 
@@ -107,10 +212,8 @@ export async function handleTelegramUpdate(update: TelegramUpdate) {
     });
 
     if (!user) {
-        await sendTelegramMessage(
-            chatId,
-            "❌ Mã liên kết không hợp lệ hoặc đã hết hạn. Vui lòng tạo lại liên kết mới trên web."
-        );
+        const lang = await resolveChatLang();
+        await sendTelegramMessage(chatId, getTelegramMessages(lang).invalidToken);
         return;
     }
 
@@ -131,7 +234,7 @@ export async function handleTelegramUpdate(update: TelegramUpdate) {
 
     await sendTelegramMessage(
         chatId,
-        `✅ Liên kết thành công với tài khoản <b>${user.fullName}</b>!\nBot sẽ tự động nhắn tin nhắc bạn trước khi các lịch trình bắt đầu.`
+        getTelegramMessages(user.language).linkSuccess(user.fullName)
     );
 }
 

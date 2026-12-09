@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { addDays, format, subDays } from "date-fns";
+import { useTranslation } from "react-i18next";
 import axiosClient from "../api/axiosClient";
 import {
     dayScheduleQuery,
@@ -21,17 +22,11 @@ interface ApiErrorResponse {
     errors?: Record<string, string[] | undefined>;
 }
 
-const PRIORITY_LABELS: Record<ScheduleItem["priority"], string> = {
-    HIGH: "Ưu tiên cao",
-    MEDIUM: "Trung bình",
-    LOW: "Thấp",
-};
-
 export default function TodaySchedule({ selectedDate, filter }: TodayScheduleProps) {
+    const { t } = useTranslation();
     const queryClient = useQueryClient();
     const apiDate = format(selectedDate, "yyyy-MM-dd");
 
-    // Form state (used for both creating and editing)
     const [editingTask, setEditingTask] = useState<ScheduleItem | null>(null);
     const [title, setTitle] = useState("");
     const [startTime, setStartTime] = useState("09:00");
@@ -64,7 +59,6 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
         queryClient.prefetchQuery(dayScheduleQuery(nextDate));
     }, [apiDate, queryClient]);
 
-    // Reset edit state when switching to another day
     useEffect(() => {
         setEditingTask(null);
         setFormError("");
@@ -106,7 +100,7 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
             queryClient.invalidateQueries({ queryKey: ["schedules"] });
         },
         onError: (err) => {
-            setFormError(parseErrorMessage(err, "Thêm lịch trình thất bại"));
+            setFormError(parseErrorMessage(err, t("today.errorCreate")));
         },
     });
 
@@ -133,7 +127,7 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
             queryClient.invalidateQueries({ queryKey: ["schedules"] });
         },
         onError: (err, variables) => {
-            const msg = parseErrorMessage(err, "Cập nhật lịch trình thất bại");
+            const msg = parseErrorMessage(err, t("today.errorUpdate"));
             if (variables.payload.title !== undefined) {
                 setFormError(msg);
             } else {
@@ -152,7 +146,7 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
             queryClient.invalidateQueries({ queryKey: ["schedules"] });
         },
         onError: (err) => {
-            setActionError(parseErrorMessage(err, "Xóa lịch trình thất bại"));
+            setActionError(parseErrorMessage(err, t("today.errorDelete")));
         },
     });
 
@@ -183,9 +177,9 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
             doneCount: done,
             remainingCount: remaining,
             progressPercent: percent,
-            totalHoursLabel: `${hours}h`,
+            totalHoursLabel: `${hours}${t("common.hourUnit")}`,
         };
-    }, [sortedSchedules]);
+    }, [sortedSchedules, t]);
 
     const handleToggleStatus = (item: ScheduleItem) => {
         const nextStatus: ScheduleItem["status"] = item.status === "DONE" ? "TODO" : "DONE";
@@ -216,11 +210,11 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
 
         const trimmedTitle = title.trim();
         if (!trimmedTitle) {
-            setFormError("Vui lòng nhập tên công việc");
+            setFormError(t("today.errorTitleRequired"));
             return;
         }
         if (!startTime || !endTime || endTime <= startTime) {
-            setFormError("Giờ kết thúc phải sau giờ bắt đầu");
+            setFormError(t("today.errorEndBeforeStart"));
             return;
         }
 
@@ -251,14 +245,16 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
 
     return (
         <div className="workspace-grid">
-            {/* Danh sách công việc */}
             <section className="panel">
                 <div className="panel-header">
-                    <h2>Khung giờ trong ngày</h2>
+                    <h2>{t("today.slotsTitle")}</h2>
                     <span className="badge">
                         {filter === "ALL"
-                            ? `${totalCount} công việc`
-                            : `${filteredSchedules.length} / ${totalCount} công việc`}
+                            ? t("today.taskCount", { count: totalCount })
+                            : t("today.filteredTaskCount", {
+                                  filtered: filteredSchedules.length,
+                                  total: totalCount,
+                              })}
                     </span>
                 </div>
 
@@ -270,16 +266,14 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
 
                 <div className="task-list">
                     {isLoading ? (
-                        <p className="day-empty">Đang tải lịch trình...</p>
+                        <p className="day-empty">{t("today.loading")}</p>
                     ) : isError ? (
                         <div className="week-error-state" role="alert">
-                            Không thể tải lịch trình. Vui lòng thử lại sau.
+                            {t("today.loadError")}
                         </div>
                     ) : filteredSchedules.length === 0 ? (
                         <p className="day-empty">
-                            {totalCount === 0
-                                ? "Không có công việc nào trong ngày này"
-                                : "Không có công việc nào khớp bộ lọc"}
+                            {totalCount === 0 ? t("today.emptyDay") : t("today.emptyFilter")}
                         </p>
                     ) : (
                         filteredSchedules.map((item) => {
@@ -327,7 +321,7 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
                                             <span
                                                 className={`priority-text${item.priority === "HIGH" ? " high" : ""}`}
                                             >
-                                                {PRIORITY_LABELS[item.priority]}
+                                                {t(`priority.${item.priority}`)}
                                             </span>
                                         </div>
                                     </div>
@@ -335,8 +329,8 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
                                         <button
                                             type="button"
                                             className="icon-btn"
-                                            data-tooltip="Sửa"
-                                            aria-label={`Sửa ${item.title}`}
+                                            data-tooltip={t("common.edit")}
+                                            aria-label={t("today.editAria", { title: item.title })}
                                             onClick={(e) => handleStartEdit(e, item)}
                                         >
                                             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
@@ -347,8 +341,8 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
                                         <button
                                             type="button"
                                             className="icon-btn danger"
-                                            data-tooltip="Xóa"
-                                            aria-label={`Xóa ${item.title}`}
+                                            data-tooltip={t("common.delete")}
+                                            aria-label={t("today.deleteAria", { title: item.title })}
                                             disabled={deleteMutation.isPending}
                                             onClick={(e) => handleDelete(e, item.id)}
                                         >
@@ -365,11 +359,10 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
                 </div>
             </section>
 
-            {/* Cột phải: Tiến độ và thêm / sửa lịch trình */}
             <aside className="side-column">
                 <div className="panel">
                     <div className="panel-header">
-                        <h2>Tiến độ trong ngày</h2>
+                        <h2>{t("today.progressTitle")}</h2>
                         <span className="percent">{progressPercent}%</span>
                     </div>
 
@@ -380,25 +373,25 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
                     <div className="stats-mini-grid">
                         <div className="stat-mini">
                             <strong>{doneCount}</strong>
-                            <span>Hoàn thành</span>
+                            <span>{t("today.done")}</span>
                         </div>
                         <div className="stat-mini">
                             <strong>{remainingCount}</strong>
-                            <span>Còn lại</span>
+                            <span>{t("today.remaining")}</span>
                         </div>
                         <div className="stat-mini">
                             <strong>{totalHoursLabel}</strong>
-                            <span>Tổng giờ</span>
+                            <span>{t("today.totalHours")}</span>
                         </div>
                     </div>
                 </div>
 
                 <form className="panel" onSubmit={handleSubmit} noValidate>
                     <div className="panel-header">
-                        <h2>{editingTask ? "Chỉnh sửa lịch trình" : "Thêm lịch trình mới"}</h2>
+                        <h2>{editingTask ? t("today.formEditTitle") : t("today.formAddTitle")}</h2>
                         {editingTask && (
                             <button type="button" className="btn-outline" onClick={resetForm}>
-                                Hủy
+                                {t("common.cancel")}
                             </button>
                         )}
                     </div>
@@ -410,7 +403,7 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
                     )}
 
                     <div className="form-group">
-                        <label htmlFor="task-title">Tên công việc</label>
+                        <label htmlFor="task-title">{t("today.taskName")}</label>
                         <input
                             id="task-title"
                             type="text"
@@ -419,13 +412,13 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
                                 setTitle(e.target.value);
                                 if (formError) setFormError("");
                             }}
-                            placeholder="VD: Hoàn thiện giao diện React..."
+                            placeholder={t("today.taskNamePlaceholder")}
                         />
                     </div>
 
                     <div className="form-row">
                         <div className="form-group">
-                            <label htmlFor="task-start">Bắt đầu</label>
+                            <label htmlFor="task-start">{t("today.startTime")}</label>
                             <input
                                 id="task-start"
                                 type="time"
@@ -435,7 +428,7 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
                         </div>
 
                         <div className="form-group">
-                            <label htmlFor="task-end">Kết thúc</label>
+                            <label htmlFor="task-end">{t("today.endTime")}</label>
                             <input
                                 id="task-end"
                                 type="time"
@@ -447,13 +440,13 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
 
                     <div className="form-row">
                         <div className="form-group">
-                            <label htmlFor="task-cat">Danh mục</label>
+                            <label htmlFor="task-cat">{t("today.category")}</label>
                             <select
                                 id="task-cat"
                                 value={categoryId}
                                 onChange={(e) => setCategoryId(e.target.value)}
                             >
-                                <option value="">Không chọn</option>
+                                <option value="">{t("today.noCategory")}</option>
                                 {categories.map((cat) => (
                                     <option key={cat.id} value={cat.id}>
                                         {cat.name}
@@ -463,7 +456,7 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
                         </div>
 
                         <div className="form-group">
-                            <label htmlFor="task-prio">Độ ưu tiên</label>
+                            <label htmlFor="task-prio">{t("today.priority")}</label>
                             <select
                                 id="task-prio"
                                 value={priority}
@@ -471,9 +464,9 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
                                     setPriority(e.target.value as ScheduleItem["priority"])
                                 }
                             >
-                                <option value="HIGH">Cao</option>
-                                <option value="MEDIUM">Trung bình</option>
-                                <option value="LOW">Thấp</option>
+                                <option value="HIGH">{t("priority.short.HIGH")}</option>
+                                <option value="MEDIUM">{t("priority.short.MEDIUM")}</option>
+                                <option value="LOW">{t("priority.short.LOW")}</option>
                             </select>
                         </div>
                     </div>
@@ -485,10 +478,10 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
                         style={{ cursor: isSubmitting ? "not-allowed" : "pointer" }}
                     >
                         {isSubmitting
-                            ? "Đang lưu..."
+                            ? t("common.saving")
                             : editingTask
-                              ? "Lưu thay đổi"
-                              : "+ Thêm vào lịch"}
+                              ? t("common.saveChanges")
+                              : t("today.addToSchedule")}
                     </button>
                 </form>
             </aside>

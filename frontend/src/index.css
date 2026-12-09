@@ -511,8 +511,9 @@ a {
 .date-switcher .btn-outline {
   border: none;
   background: transparent;
-  padding: 4px 10px;
-  height: 28px;
+  padding: 6px 12px;
+  min-height: 28px;
+  white-space: nowrap;
   border-radius: var(--radius-sm);
 }
 
@@ -535,7 +536,8 @@ a {
 .pill {
   font-size: 12.5px;
   font-weight: 500;
-  padding: 5px 12px;
+  padding: 6px 12px;
+  white-space: nowrap;
   border-radius: var(--radius-sm);
   background: transparent;
   border: 1px solid transparent;
@@ -631,8 +633,8 @@ a {
 
 .btn-primary {
   width: 100%;
-  height: 38px;
-  padding: 0 16px;
+  min-height: 38px;
+  padding: 6px 12px;
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius-md);
   background-color: var(--accent);
@@ -855,11 +857,14 @@ a {
 }
 
 .tag {
-  padding: 2px 8px;
+  padding: 4px 10px;
   border-radius: var(--radius-sm);
   font-size: 11.5px;
   font-weight: 500;
+  line-height: 1.25;
   border: 1px solid transparent;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .tag-blue {
@@ -889,6 +894,8 @@ a {
 .priority-text {
   color: var(--text-muted);
   font-weight: 500;
+  padding: 2px 6px;
+  white-space: nowrap;
 }
 
 .priority-text.high {
@@ -1399,6 +1406,7 @@ a {
   font-weight: 600;
   color: var(--text-primary);
   line-height: 1.3;
+  overflow-wrap: anywhere;
 }
 
 .cat-info p {

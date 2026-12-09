@@ -17,6 +17,7 @@ export const singUpModel = async (email: string, password: string, fullName: str
             id: true,
             email: true,
             fullName: true,
+            language: true,
             createdAt: true,
         },
     })
@@ -60,5 +61,18 @@ export const editUserModel = async (id: string, fullName: string, email: string)
             fullName: fullName,
             email: email
         }
+    })
+}
+
+export const updateUserLanguageModel = async (id: string, language: string) => {
+    return prisma.user.update({
+        where: { id },
+        data: { language },
+        select: {
+            id: true,
+            email: true,
+            fullName: true,
+            language: true,
+        },
     })
 }

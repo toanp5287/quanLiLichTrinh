@@ -1,25 +1,12 @@
 import { useState } from "react";
 import { addDays, format, isToday, subDays } from "date-fns";
 import { useQueryClient } from "@tanstack/react-query";
+import { useTranslation } from "react-i18next";
 import TodaySchedule, { type TodayFilter } from "../component/TodaySchedule";
 import { dayScheduleQuery } from "../queries/scheduleQuery";
 
-const WEEKDAY_VN = [
-  "Chủ Nhật",
-  "Thứ Hai",
-  "Thứ Ba",
-  "Thứ Tư",
-  "Thứ Năm",
-  "Thứ Sáu",
-  "Thứ Bảy",
-];
-
-function formatVietnameseDate(date: Date): string {
-  const weekday = WEEKDAY_VN[date.getDay()];
-  return `${weekday}, ${format(date, "dd")} Tháng ${format(date, "MM")}, ${format(date, "yyyy")}`;
-}
-
 function Today() {
+  const { t, i18n } = useTranslation();
   const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   const [filter, setFilter] = useState<TodayFilter>("ALL");
@@ -30,13 +17,27 @@ function Today() {
   };
 
   const todayFlag = isToday(selectedDate);
+  const formattedFullDate = new Intl.DateTimeFormat(i18n.language, {
+    weekday: "long",
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+  }).format(selectedDate);
+  const formattedShortDate = new Intl.DateTimeFormat(i18n.language, {
+    day: "2-digit",
+    month: "2-digit",
+  }).format(selectedDate);
 
   return (
     <div className="page-view page-today">
       <header className="topbar">
         <div className="page-title">
-          <h1>{todayFlag ? "Lịch trình hôm nay" : `Lịch trình ngày ${format(selectedDate, "dd/MM")}`}</h1>
-          <p>{formatVietnameseDate(selectedDate)}</p>
+          <h1>
+            {todayFlag
+              ? t("today.titleToday")
+              : t("today.titleDate", { date: formattedShortDate })}
+          </h1>
+          <p>{formattedFullDate}</p>
         </div>
 
         <div className="topbar-actions">
@@ -44,8 +45,8 @@ function Today() {
             <button
               type="button"
               className="icon-btn"
-              data-tooltip="Hôm qua"
-              aria-label="Ngày trước"
+              data-tooltip={t("today.prevDay")}
+              aria-label={t("today.prevDayAria")}
               onClick={() => setSelectedDate((prev) => subDays(prev, 1))}
               onMouseEnter={() => prefetchDay(subDays(selectedDate, 1))}
             >
@@ -58,13 +59,13 @@ function Today() {
               className="btn-outline"
               onClick={() => setSelectedDate(new Date())}
             >
-              Hôm nay
+              {t("common.today")}
             </button>
             <button
               type="button"
               className="icon-btn"
-              data-tooltip="Ngày mai"
-              aria-label="Ngày sau"
+              data-tooltip={t("today.nextDay")}
+              aria-label={t("today.nextDayAria")}
               onClick={() => setSelectedDate((prev) => addDays(prev, 1))}
               onMouseEnter={() => prefetchDay(addDays(selectedDate, 1))}
             >
@@ -80,21 +81,21 @@ function Today() {
               className={`pill${filter === "ALL" ? " active" : ""}`}
               onClick={() => setFilter("ALL")}
             >
-              Tất cả
+              {t("today.filterAll")}
             </button>
             <button
               type="button"
               className={`pill${filter === "PENDING" ? " active" : ""}`}
               onClick={() => setFilter("PENDING")}
             >
-              Chưa xong
+              {t("today.filterPending")}
             </button>
             <button
               type="button"
               className={`pill${filter === "HIGH" ? " active" : ""}`}
               onClick={() => setFilter("HIGH")}
             >
-              Ưu tiên cao
+              {t("today.filterHigh")}
             </button>
           </div>
         </div>
