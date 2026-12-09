@@ -45,7 +45,7 @@ export default function TodaySchedule({ selectedDate, filter }: TodaySchedulePro
         data: schedule = [],
         isLoading,
         isError,
-    } = useQuery<ScheduleItem[]>({
+    } = useQuery({
         ...dayScheduleQuery(apiDate),
         placeholderData: keepPreviousData,
     });

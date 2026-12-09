@@ -1,7 +1,9 @@
 import axios from 'axios'
 
+const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3002";
+
 const axiosClient = axios.create({
-    baseURL: import.meta.env.VITE_API_URL || "http://localhost:3002",
+    baseURL: API_BASE_URL,
     withCredentials: true,
     timeout: 5000,
     headers: {
@@ -38,7 +40,7 @@ axiosClient.interceptors.response.use(
         ) {
             originalRequest._retry = true;
             try {
-                const res = await axios.post("http://localhost:3002/api/user/refresh-token", {},
+                const res = await axios.post(`${API_BASE_URL}/api/user/refresh-token`, {},
                     { withCredentials: true })
 
                 const newAccessToken = res.data.accessToken

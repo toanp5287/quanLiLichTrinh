@@ -59,7 +59,7 @@ function ListCategory() {
         },
     });
 
-    const handleDelete = (id: string, name: string) => {
+    const handleDelete = (id: string, _name: string) => {
         // if (!window.confirm(`Bạn có chắc muốn xóa danh mục "${name}"?`)) return;
         setErrorMsg("");
         deleteCategoryMutation.mutate(id);

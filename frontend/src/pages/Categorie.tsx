@@ -1,20 +1,7 @@
+import ListCategory from '../component/ListCategory'
+import NewCategory from '../component/NewCategory'
 
-import ListCategory from '../component/listCategory'
-import NewCategory from '../component/newCategory'
-import { useQuery } from '@tanstack/react-query';
-interface UserInfo {
-  id: string;
-  email: string;
-  fullName: string;
-}
 function Categorie() {
-  const { data: user } = useQuery<UserInfo>({
-    queryKey: ["me"],
-    queryFn: async () => {
-      throw new Error("Không được gọi API");
-    },
-    enabled: false,
-  });
   return (
     <div className="page-view page-categories">
       <header className="topbar">

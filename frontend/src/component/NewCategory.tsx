@@ -51,7 +51,7 @@ function NewCategory() {
     const [name, setName] = useState("");
     const [color, setColor] = useState(COLORS[0]);
     const [icon, setIcon] = useState(ICONS[0].value);
-    const [errorMsg, setErrorMsg] = useState("");
+    const [, setErrorMsg] = useState("");
     const createCategoryMutation = useMutation({
         mutationFn: async (payload: CreateCategoryPayload) => {
             const res = await axiosClient.post("/api/category", payload);
